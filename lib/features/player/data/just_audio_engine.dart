@@ -29,8 +29,8 @@ class JustAudioEngine implements AudioEngine {
   Duration get position => _player.position;
 
   @override
-  Future<void> load(String filePath) async {
-    await _player.setFilePath(filePath);
+  Future<void> load(String filePath, {Duration start = Duration.zero}) async {
+    await _player.setFilePath(filePath, initialPosition: start);
   }
 
   // just_audio's play() only completes when playback is paused or finished,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/melody_app.dart';
 import 'features/history/application/history_providers.dart';
+import 'features/player/application/session_providers.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ void main() {
   final container = ProviderContainer();
   // Background services that must run for the whole app lifetime.
   container.listen(historyRecorderProvider, (_, _) {});
+  container.listen(sessionKeeperProvider, (_, _) {});
 
   runApp(
     UncontrolledProviderScope(container: container, child: const MelodyApp()),

@@ -11,7 +11,7 @@ abstract interface class AudioEngine {
 
   Duration get position;
 
-  Future<void> load(String filePath);
+  Future<void> load(String filePath, {Duration start = Duration.zero});
 
   /// Starts playback and returns immediately (does not wait for the track
   /// to finish).

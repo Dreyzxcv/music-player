@@ -37,8 +37,9 @@ class FakeAudioEngine implements AudioEngine {
   Duration get position => currentPosition;
 
   @override
-  Future<void> load(String filePath) async {
+  Future<void> load(String filePath, {Duration start = Duration.zero}) async {
     loaded.add(filePath);
+    currentPosition = start;
     if (failPaths.contains(filePath)) throw Exception('cannot load');
   }
 

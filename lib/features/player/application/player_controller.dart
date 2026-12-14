@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../library/domain/library_song.dart';
 import '../domain/audio_engine.dart';
+import '../domain/playback_session.dart';
 import '../domain/playback_state.dart';
 import '../domain/queue_logic.dart';
 import '../domain/repeat_mode.dart';
@@ -65,6 +66,50 @@ class PlayerController extends Notifier<PlaybackState> {
       currentIndex: index,
     );
     await _playAt(index);
+  }
+
+  /// Brings back a saved session, paused. Does nothing if the user has
+  /// already started a queue.
+  Future<void> restore(PlaybackSession session) async {
+    if (state.queue.isNotEmpty) return;
+    final token = ++_loadToken;
+
+    await _engine.setVolume(session.volume);
+    if (token != _loadToken) return;
+
+    final index = session.currentIndex;
+    final song = index == null || index >= session.queue.length
+        ? null
+        : session.queue[index];
+    state = state.copyWith(
+      queue: session.queue,
+      originalQueue: session.originalQueue,
+      currentIndex: song == null ? null : index,
+      shuffle: session.shuffle,
+      repeat: session.repeat,
+      volume: session.volume,
+    );
+    if (song == null) return;
+
+    final length = Duration(milliseconds: song.durationMs);
+    final path = song.filePath;
+    if (song.isMissing || path == null) return;
+
+    state = state.copyWith(status: PlaybackStatus.loading, duration: length);
+    // A position at the very end would finish the track immediately.
+    final start = length > Duration.zero &&
+            session.position >= length - const Duration(seconds: 1)
+        ? Duration.zero
+        : session.position;
+    try {
+      await _engine.load(path, start: start);
+      if (token != _loadToken) return;
+      state = state.copyWith(status: PlaybackStatus.paused);
+    } catch (_) {
+      if (token != _loadToken) return;
+      // Pressing play will retry and report the error.
+      state = state.copyWith(status: PlaybackStatus.idle);
+    }
   }
 
   Future<void> togglePlayPause() async {

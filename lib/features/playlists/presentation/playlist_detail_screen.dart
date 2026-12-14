@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme/colors.dart';
+import '../../../app/theme/spacing.dart';
 import '../../../core/widgets/song_row.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../player/application/player_controller.dart';
@@ -8,7 +10,7 @@ import '../application/playlists_providers.dart';
 import '../domain/playlist.dart';
 import 'playlist_dialogs.dart';
 
-enum _PlaylistAction { rename, delete }
+enum _PlaylistAction { rename, describe, duplicate, delete }
 
 class PlaylistDetailScreen extends ConsumerWidget {
   const PlaylistDetailScreen({super.key, required this.playlistId});
@@ -20,6 +22,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     _PlaylistAction action,
     String name,
+    String description,
   ) async {
     final repo = ref.read(playlistsRepositoryProvider);
     switch (action) {
@@ -30,6 +33,18 @@ class PlaylistDetailScreen extends ConsumerWidget {
           initial: name,
         );
         if (newName != null) await repo.rename(playlistId, newName);
+      case _PlaylistAction.describe:
+        final text = await askPlaylistDescription(
+          context,
+          initial: description,
+        );
+        if (text != null) await repo.setDescription(playlistId, text);
+      case _PlaylistAction.duplicate:
+        final messenger = ScaffoldMessenger.of(context);
+        await repo.duplicate(playlistId);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Playlist duplicated')));
       case _PlaylistAction.delete:
         final confirmed = await showDialog<bool>(
           context: context,
@@ -56,11 +71,13 @@ class PlaylistDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(
+    final summary = ref.watch(
       playlistsProvider.select(
-        (v) => v.value?.where((p) => p.id == playlistId).firstOrNull?.name,
+        (v) => v.value?.where((p) => p.id == playlistId).firstOrNull,
       ),
     );
+    final name = summary?.name;
+    final description = summary?.description;
     final entries = ref.watch(playlistEntriesProvider(playlistId));
     final songs = [
       for (final e in entries.value ?? const <PlaylistEntry>[]) e.song,
@@ -82,11 +99,20 @@ class PlaylistDetailScreen extends ConsumerWidget {
           ),
           PopupMenuButton<_PlaylistAction>(
             tooltip: 'Playlist options',
-            onSelected: (a) => _onAction(context, ref, a, name ?? ''),
+            onSelected: (a) =>
+                _onAction(context, ref, a, name ?? '', description ?? ''),
             itemBuilder: (_) => const [
               PopupMenuItem(
                 value: _PlaylistAction.rename,
                 child: Text('Rename'),
+              ),
+              PopupMenuItem(
+                value: _PlaylistAction.describe,
+                child: Text('Edit description'),
+              ),
+              PopupMenuItem(
+                value: _PlaylistAction.duplicate,
+                child: Text('Duplicate'),
               ),
               PopupMenuItem(
                 value: _PlaylistAction.delete,
@@ -114,30 +140,65 @@ class PlaylistDetailScreen extends ConsumerWidget {
           final currentId = ref.watch(
             playerControllerProvider.select((s) => s.current?.id),
           );
-          return ListView.builder(
-            itemCount: list.length,
-            itemExtent: 64,
-            itemBuilder: (context, i) {
-              final s = list[i].song;
-              return SongRow(
-                title: s.title,
-                subtitle:
-                    s.album == null ? s.artist : '${s.artist} · ${s.album}',
-                durationMs: s.durationMs,
-                isMissing: s.isMissing,
-                isCurrent: s.id == currentId,
-                onTap: () => ref
-                    .read(playerControllerProvider.notifier)
-                    .playQueue(songs, i),
-                action: IconButton(
-                  tooltip: 'Remove from playlist',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => ref
-                      .read(playlistsRepositoryProvider)
-                      .removeEntry(list[i].entryId),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (description != null)
+                Padding(
+                  padding: const EdgeInsets.all(Spacing.md),
+                  child: Text(
+                    description,
+                    style: const TextStyle(color: MelodyColors.textSecondary),
+                  ),
                 ),
-              );
-            },
+              Expanded(
+                child: ReorderableListView.builder(
+                  // Explicit handles, so the desktop default does not
+                  // overlap the remove button.
+                  buildDefaultDragHandles: false,
+                  itemExtent: 64,
+                  itemCount: list.length,
+                  onReorderItem: (from, to) => ref
+                      .read(playlistsRepositoryProvider)
+                      .moveEntry(playlistId, from, to),
+                  itemBuilder: (context, i) {
+                    final s = list[i].song;
+                    return SongRow(
+                      key: ValueKey(list[i].entryId),
+                      title: s.title,
+                      subtitle: s.album == null
+                          ? s.artist
+                          : '${s.artist} · ${s.album}',
+                      durationMs: s.durationMs,
+                      isMissing: s.isMissing,
+                      isCurrent: s.id == currentId,
+                      onTap: () => ref
+                          .read(playerControllerProvider.notifier)
+                          .playQueue(songs, i),
+                      action: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Remove from playlist',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => ref
+                                .read(playlistsRepositoryProvider)
+                                .removeEntry(list[i].entryId),
+                          ),
+                          ReorderableDragStartListener(
+                            index: i,
+                            child: const Padding(
+                              padding: EdgeInsets.all(Spacing.sm),
+                              child: Icon(Icons.drag_handle_rounded),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),

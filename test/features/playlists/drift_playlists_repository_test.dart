@@ -63,4 +63,45 @@ void main() {
     expect(await db.select(db.playlistTracks).get(), isEmpty);
     expect(await db.select(db.songs).get(), hasLength(1));
   });
+
+  test('moveEntry reorders and ignores bad indexes', () async {
+    final id = await repo.create('Mix');
+    for (var i = 0; i < 3; i++) {
+      await repo.addSong(id, songId);
+    }
+    final before = [
+      for (final e in await repo.watchEntries(id).first) e.entryId,
+    ];
+
+    await repo.moveEntry(id, 0, 2);
+    await repo.moveEntry(id, 0, 9);
+
+    final after = [
+      for (final e in await repo.watchEntries(id).first) e.entryId,
+    ];
+    expect(after, [before[1], before[2], before[0]]);
+  });
+
+  test('duplicate copies the description and songs', () async {
+    final id = await repo.create('Mix');
+    await repo.setDescription(id, '  For studying ');
+    await repo.addSong(id, songId);
+
+    final copyId = await repo.duplicate(id);
+
+    final list = await repo.watchPlaylists().first;
+    final copy = list.singleWhere((x) => x.id == copyId);
+    expect(copy.name, 'Mix (copy)');
+    expect(copy.description, 'For studying');
+    expect(copy.trackCount, 1);
+  });
+
+  test('a blank description clears it', () async {
+    final id = await repo.create('Mix');
+    await repo.setDescription(id, 'Text');
+    await repo.setDescription(id, '   ');
+
+    final list = await repo.watchPlaylists().first;
+    expect(list.single.description, null);
+  });
 }

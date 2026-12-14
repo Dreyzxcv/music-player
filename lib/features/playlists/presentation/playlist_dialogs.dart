@@ -62,6 +62,60 @@ class _NameDialogState extends State<_NameDialog> {
   }
 }
 
+/// Returns the new text (may be empty to clear it), or null when cancelled.
+Future<String?> askPlaylistDescription(
+  BuildContext context, {
+  String initial = '',
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _DescriptionDialog(initial: initial),
+  );
+}
+
+class _DescriptionDialog extends StatefulWidget {
+  const _DescriptionDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_DescriptionDialog> createState() => _DescriptionDialogState();
+}
+
+class _DescriptionDialogState extends State<_DescriptionDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit description'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 300,
+        maxLines: 3,
+        decoration: const InputDecoration(labelText: 'Description'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Marks the "New playlist" choice; real ids start at 1.
 const _createNew = -1;
 

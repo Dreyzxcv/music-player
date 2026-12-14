@@ -17,3 +17,13 @@ final playlistEntriesProvider =
     StreamProvider.autoDispose.family<List<PlaylistEntry>, int>(
   (ref, id) => ref.watch(playlistsRepositoryProvider).watchEntries(id),
 );
+
+final playlistSortProvider =
+    NotifierProvider<PlaylistSortChoice, PlaylistSort>(PlaylistSortChoice.new);
+
+class PlaylistSortChoice extends Notifier<PlaylistSort> {
+  @override
+  PlaylistSort build() => PlaylistSort.name;
+
+  void set(PlaylistSort value) => state = value;
+}

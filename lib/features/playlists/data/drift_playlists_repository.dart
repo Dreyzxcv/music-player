@@ -33,6 +33,9 @@ class DriftPlaylistsRepository implements PlaylistsRepository {
                 id: row.readTable(_db.playlists).id,
                 name: row.readTable(_db.playlists).name,
                 trackCount: row.read(count) ?? 0,
+                description: row.readTable(_db.playlists).description,
+                createdAt: row.readTable(_db.playlists).createdAt,
+                updatedAt: row.readTable(_db.playlists).updatedAt,
               ),
           ],
         );
@@ -92,6 +95,58 @@ class DriftPlaylistsRepository implements PlaylistsRepository {
   }
 
   @override
+  Future<void> setDescription(int playlistId, String description) async {
+    final text = description.trim();
+    await (_db.update(_db.playlists)..where((p) => p.id.equals(playlistId)))
+        .write(PlaylistsCompanion(
+      description: Value(text.isEmpty ? null : text),
+      updatedAt: Value(DateTime.now()),
+    ));
+  }
+
+  @override
+  Future<int> duplicate(int playlistId) {
+    return _db.transaction(() async {
+      final source = await (_db.select(_db.playlists)
+            ..where((p) => p.id.equals(playlistId)))
+          .getSingle();
+      final copyId = await _db.into(_db.playlists).insert(
+            PlaylistsCompanion.insert(
+              name: '${source.name} (copy)',
+              description: Value(source.description),
+            ),
+          );
+      for (final t in await _ordered(playlistId)) {
+        await _db.into(_db.playlistTracks).insert(
+              PlaylistTracksCompanion.insert(
+                playlistId: copyId,
+                songId: t.songId,
+                position: t.position,
+              ),
+            );
+      }
+      return copyId;
+    });
+  }
+
+  @override
+  Future<void> moveEntry(int playlistId, int from, int to) {
+    return _db.transaction(() async {
+      final rows = await _ordered(playlistId);
+      if (from == to ||
+          from < 0 ||
+          to < 0 ||
+          from >= rows.length ||
+          to >= rows.length) {
+        return;
+      }
+      rows.insert(to, rows.removeAt(from));
+      await _renumber(rows);
+      await _touch(playlistId);
+    });
+  }
+
+  @override
   Future<void> addSong(int playlistId, int songId) {
     return _db.transaction(() async {
       final rows = await _ordered(playlistId);
@@ -102,6 +157,7 @@ class DriftPlaylistsRepository implements PlaylistsRepository {
               position: rows.isEmpty ? 0 : rows.last.position + 1,
             ),
           );
+      await _touch(playlistId);
     });
   }
 
@@ -117,14 +173,23 @@ class DriftPlaylistsRepository implements PlaylistsRepository {
           .go();
 
       // Keep positions contiguous.
-      final rows = await _ordered(entry.playlistId);
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i].position == i) continue;
-        await (_db.update(_db.playlistTracks)
-              ..where((t) => t.id.equals(rows[i].id)))
-            .write(PlaylistTracksCompanion(position: Value(i)));
-      }
+      await _renumber(await _ordered(entry.playlistId));
+      await _touch(entry.playlistId);
     });
+  }
+
+  Future<void> _renumber(List<PlaylistTrack> rows) async {
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].position == i) continue;
+      await (_db.update(_db.playlistTracks)
+            ..where((t) => t.id.equals(rows[i].id)))
+          .write(PlaylistTracksCompanion(position: Value(i)));
+    }
+  }
+
+  Future<void> _touch(int playlistId) async {
+    await (_db.update(_db.playlists)..where((p) => p.id.equals(playlistId)))
+        .write(PlaylistsCompanion(updatedAt: Value(DateTime.now())));
   }
 
   Future<List<PlaylistTrack>> _ordered(int playlistId) =>

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme/spacing.dart';
 import '../../../core/widgets/state_views.dart';
 import '../application/playlists_providers.dart';
+import '../domain/playlist.dart';
 import 'playlist_detail_screen.dart';
 import 'playlist_dialogs.dart';
 
@@ -19,6 +20,7 @@ class PlaylistsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playlists = ref.watch(playlistsProvider);
+    final sort = ref.watch(playlistSortProvider);
 
     return playlists.when(
       loading: () => const LoadingState(),
@@ -26,18 +28,32 @@ class PlaylistsScreen extends ConsumerWidget {
         message: 'Could not load your playlists.\n$error',
         onRetry: () => ref.invalidate(playlistsProvider),
       ),
-      data: (list) => Column(
+      data: (unsorted) {
+        final list = sortPlaylists(unsorted, sort);
+        return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.all(Spacing.md),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: () => _create(context, ref),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('New playlist'),
-              ),
+            child: Row(
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _create(context, ref),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New playlist'),
+                ),
+                const Spacer(),
+                PopupMenuButton<PlaylistSort>(
+                  tooltip: 'Sort playlists',
+                  icon: const Icon(Icons.sort_rounded),
+                  initialValue: sort,
+                  onSelected: ref.read(playlistSortProvider.notifier).set,
+                  itemBuilder: (_) => [
+                    for (final s in PlaylistSort.values)
+                      PopupMenuItem(value: s, child: Text(s.label)),
+                  ],
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -74,7 +90,8 @@ class PlaylistsScreen extends ConsumerWidget {
                   ),
           ),
         ],
-      ),
+        );
+      },
     );
   }
 }

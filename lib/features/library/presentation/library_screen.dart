@@ -6,11 +6,12 @@ import '../../../core/widgets/state_views.dart';
 import '../../favorites/application/favorites_providers.dart';
 import '../../favorites/presentation/favorite_button.dart';
 import '../../player/application/player_controller.dart';
+import '../../playlists/presentation/playlist_dialogs.dart';
 import '../application/library_providers.dart';
 import '../domain/library_song.dart';
 import '../../../app/theme/spacing.dart';
 
-enum _RowAction { playNext, addToQueue }
+enum _RowAction { playNext, addToQueue, addToPlaylist }
 
 /// True when the library shows liked songs only.
 final likedOnlyProvider =
@@ -32,16 +33,23 @@ class LibraryScreen extends ConsumerWidget {
     _RowAction action,
     LibrarySong song,
   ) {
+    if (action == _RowAction.addToPlaylist) {
+      showAddToPlaylist(context, ref, song);
+      return;
+    }
     final player = ref.read(playerControllerProvider.notifier);
     final message = switch (action) {
       _RowAction.playNext => 'Playing next',
       _RowAction.addToQueue => 'Added to queue',
+      _RowAction.addToPlaylist => '', // handled above
     };
     switch (action) {
       case _RowAction.playNext:
         player.playNext(song);
       case _RowAction.addToQueue:
         player.addToQueue(song);
+      case _RowAction.addToPlaylist:
+        break;
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -138,6 +146,10 @@ class LibraryScreen extends ConsumerWidget {
                                   PopupMenuItem(
                                     value: _RowAction.addToQueue,
                                     child: Text('Add to queue'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _RowAction.addToPlaylist,
+                                    child: Text('Add to playlist'),
                                   ),
                                 ],
                               ),

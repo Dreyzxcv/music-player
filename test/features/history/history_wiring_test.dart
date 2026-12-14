@@ -34,7 +34,7 @@ void main() {
         historyRepositoryProvider.overrideWithValue(repo),
       ],
     );
-    container.read(historyRecorderProvider);
+    container.listen(historyRecorderProvider, (_, _) {});
     container.read(playerControllerProvider);
   });
 

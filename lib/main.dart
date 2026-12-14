@@ -14,7 +14,7 @@ void main() {
 
   final container = ProviderContainer();
   // Background services that must run for the whole app lifetime.
-  container.read(historyRecorderProvider);
+  container.listen(historyRecorderProvider, (_, _) {});
 
   runApp(
     UncontrolledProviderScope(container: container, child: const MelodyApp()),

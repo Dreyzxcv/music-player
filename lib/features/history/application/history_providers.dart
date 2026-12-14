@@ -12,8 +12,8 @@ final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => DriftHistoryRepository(ref.watch(databaseProvider)),
 );
 
-/// Must be read once at startup (see main.dart) so it listens for the whole
-/// lifetime of the app.
+/// Must be listened to (not just read) at startup, see main.dart.
+/// Riverpod 3 pauses the subscriptions of providers nobody listens to.
 final historyRecorderProvider = Provider<HistoryRecorder>((ref) {
   final recorder = HistoryRecorder(ref.watch(historyRepositoryProvider));
 

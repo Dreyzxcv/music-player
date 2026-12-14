@@ -24,6 +24,7 @@ class ScanController extends Notifier<ScanState> {
 
   Future<void> addFolder() async {
     if (state.isScanning) return;
+    // ignore: deprecated_member_use
     final dir = await FilePicker.getDirectoryPath();
     if (dir == null) return;
 

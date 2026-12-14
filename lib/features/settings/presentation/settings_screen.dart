@@ -8,6 +8,7 @@ import '../../../app/theme/spacing.dart';
 import '../../library/application/library_providers.dart';
 import '../../library/application/scan_controller.dart';
 import '../../library/domain/music_folder.dart';
+import '../../online/presentation/youtube_settings.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -86,6 +87,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+        const SizedBox(height: Spacing.xl),
+        const YouTubeSettings(),
       ],
     );
   }

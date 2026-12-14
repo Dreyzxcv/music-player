@@ -11,9 +11,19 @@ import '../../library/domain/library_collections.dart';
 import '../../library/domain/library_song.dart';
 import '../../library/presentation/collection_screen.dart';
 import '../../library/presentation/library_song_tile.dart';
+import '../../online/application/online_providers.dart';
+import '../../online/presentation/online_results.dart';
 import '../../playlists/application/playlists_providers.dart';
 import '../../playlists/domain/playlist.dart';
 import '../../playlists/presentation/playlist_detail_screen.dart';
+
+enum SearchSource {
+  library('My library'),
+  youtube('YouTube');
+
+  const SearchSource(this.label);
+  final String label;
+}
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -28,6 +38,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _text = TextEditingController();
   Timer? _timer;
   String _query = '';
+  SearchSource _source = SearchSource.library;
 
   @override
   void dispose() {
@@ -58,8 +69,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           child: TextField(
             controller: _text,
             onChanged: _onChanged,
+            textInputAction: TextInputAction.search,
+            // YouTube is only searched on Enter, to spare the daily limit.
+            onSubmitted: (value) {
+              if (_source == SearchSource.youtube) {
+                ref.read(onlineSearchProvider.notifier).search(value);
+              }
+            },
             decoration: InputDecoration(
-              hintText: 'Songs, artists, albums or playlists',
+              hintText: _source == SearchSource.library
+                  ? 'Songs, artists, albums or playlists'
+                  : 'Search YouTube, then press Enter',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(
                 tooltip: 'Clear search',
@@ -69,15 +89,39 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
         ),
-        Expanded(
-          child: songs.when(
-            loading: () => const LoadingState(),
-            error: (error, _) => ErrorState(
-              message: 'Could not search your library.\n$error',
-              onRetry: () => ref.invalidate(songsProvider),
-            ),
-            data: _results,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.md,
+            0,
+            Spacing.md,
+            Spacing.sm,
           ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: Spacing.sm,
+              children: [
+                for (final source in SearchSource.values)
+                  FilterChip(
+                    label: Text(source.label),
+                    selected: source == _source,
+                    onSelected: (_) => setState(() => _source = source),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _source == SearchSource.youtube
+              ? OnlineResults(text: () => _text.text)
+              : songs.when(
+                  loading: () => const LoadingState(),
+                  error: (error, _) => ErrorState(
+                    message: 'Could not search your library.\n$error',
+                    onRetry: () => ref.invalidate(songsProvider),
+                  ),
+                  data: _results,
+                ),
         ),
       ],
     );

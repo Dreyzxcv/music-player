@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../data/database/app_database.dart';
-import '../../library/domain/library_song.dart';
+import '../../library/data/song_mapper.dart';
 import '../domain/playlist.dart';
 import '../domain/playlists_repository.dart';
 
@@ -59,14 +59,10 @@ class DriftPlaylistsRepository implements PlaylistsRepository {
             for (final row in rows)
               PlaylistEntry(
                 entryId: row.readTable(_db.playlistTracks).id,
-                song: LibrarySong(
-                  id: row.readTable(_db.songs).id,
-                  title: row.readTable(_db.songs).title,
-                  artist: row.readTable(_db.artists).name,
-                  album: row.readTableOrNull(_db.albums)?.title,
-                  durationMs: row.readTable(_db.songs).durationMs,
-                  filePath: row.readTable(_db.songs).filePath,
-                  isMissing: row.readTable(_db.songs).isMissing,
+                song: librarySongFromRow(
+                  row.readTable(_db.songs),
+                  row.readTable(_db.artists),
+                  row.readTableOrNull(_db.albums),
                 ),
               ),
           ],

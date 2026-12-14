@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/colors.dart';
-import '../../app/theme/spacing.dart';
 import '../utils/format.dart';
+import 'artwork.dart';
 
 class SongRow extends StatelessWidget {
   const SongRow({
@@ -14,6 +14,7 @@ class SongRow extends StatelessWidget {
     this.isCurrent = false,
     this.onTap,
     this.action,
+    this.artworkPath,
   });
 
   final String title;
@@ -27,6 +28,7 @@ class SongRow extends StatelessWidget {
 
   /// Optional widget shown after the duration (menu or remove button).
   final Widget? action;
+  final String? artworkPath;
 
   @override
   Widget build(BuildContext context) {
@@ -35,17 +37,12 @@ class SongRow extends StatelessWidget {
     return ListTile(
       enabled: !isMissing,
       onTap: onTap,
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: MelodyColors.outline,
-          borderRadius: BorderRadius.circular(Spacing.sm),
-        ),
-        child: Icon(
-          isCurrent ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
-          color: isCurrent ? accent : MelodyColors.textSecondary,
-        ),
+      leading: Artwork(
+        path: artworkPath,
+        size: 44,
+        icon:
+            isCurrent ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
+        iconColor: isCurrent ? accent : MelodyColors.textSecondary,
       ),
       title: Text(
         title,

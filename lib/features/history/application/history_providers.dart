@@ -12,6 +12,10 @@ final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => DriftHistoryRepository(ref.watch(databaseProvider)),
 );
 
+final songStatsProvider = StreamProvider<List<SongPlayStats>>(
+  (ref) => ref.watch(historyRepositoryProvider).watchSongStats(),
+);
+
 /// Must be listened to (not just read) at startup, see main.dart.
 /// Riverpod 3 pauses the subscriptions of providers nobody listens to.
 final historyRecorderProvider = Provider<HistoryRecorder>((ref) {

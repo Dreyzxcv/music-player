@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
@@ -6,6 +8,7 @@ import '../domain/library_repository.dart';
 import '../domain/library_song.dart';
 import '../domain/music_folder.dart';
 import '../domain/scanned_track.dart';
+import 'song_mapper.dart';
 
 class DriftLibraryRepository implements LibraryRepository {
   DriftLibraryRepository(this._db);
@@ -19,65 +22,8 @@ class DriftLibraryRepository implements LibraryRepository {
   }) {
     return _db.transaction(() async {
       final now = DateTime.now();
-      final artistIds = <String, int>{};
-      final albumIds = <String, int>{};
-
-      // Existing local songs: path -> id.
-      final existing = <String, int>{};
-      final rows = await (_db.select(_db.songs)
-            ..where((s) => s.sourceType.equalsValue(SourceType.local)))
-          .get();
-      for (final s in rows) {
-        final path = s.filePath;
-        if (path != null) existing[path] = s.id;
-      }
-
-      var added = 0;
-      var updated = 0;
-      final seen = <String>{};
-
-      for (final t in tracks) {
-        seen.add(t.path);
-        final artistId = await _artistId(t.artist, artistIds);
-        final albumId = t.album == null
-            ? null
-            : await _albumId(t.album!, artistId, t.year, albumIds);
-
-        final id = existing[t.path];
-        if (id == null) {
-          await _db.into(_db.songs).insert(
-                SongsCompanion.insert(
-                  title: t.title,
-                  artistId: artistId,
-                  sourceType: SourceType.local,
-                  filePath: Value(t.path),
-                  albumId: Value(albumId),
-                  durationMs: Value(t.durationMs),
-                  trackNumber: Value(t.trackNumber),
-                  genre: Value(t.genre),
-                  fileSize: Value(t.fileSize),
-                  fileModifiedAt: Value(t.modifiedAt),
-                ),
-              );
-          added++;
-        } else {
-          await (_db.update(_db.songs)..where((s) => s.id.equals(id))).write(
-            SongsCompanion(
-              title: Value(t.title),
-              artistId: Value(artistId),
-              albumId: Value(albumId),
-              durationMs: Value(t.durationMs),
-              trackNumber: Value(t.trackNumber),
-              genre: Value(t.genre),
-              fileSize: Value(t.fileSize),
-              fileModifiedAt: Value(t.modifiedAt),
-              isMissing: const Value(false),
-              updatedAt: Value(now),
-            ),
-          );
-          updated++;
-        }
-      }
+      final (:existing, :added, :updated) = await _upsert(tracks, now);
+      final seen = {for (final t in tracks) t.path};
 
       // Flag songs in this folder that were not found anymore.
       var missing = 0;
@@ -98,6 +44,134 @@ class DriftLibraryRepository implements LibraryRepository {
     });
   }
 
+  /// Inserts new tracks and updates known ones, matched by file path.
+  /// [existing] holds the local songs from before this call.
+  Future<({Map<String, int> existing, int added, int updated})> _upsert(
+    List<ScannedTrack> tracks,
+    DateTime now,
+  ) async {
+    final artistIds = <String, int>{};
+    final albumIds = <String, int>{};
+
+    // Existing local songs: path -> id.
+    final existing = <String, int>{};
+    final rows = await (_db.select(_db.songs)
+          ..where((s) => s.sourceType.equalsValue(SourceType.local)))
+        .get();
+    for (final s in rows) {
+      final path = s.filePath;
+      if (path != null) existing[path] = s.id;
+    }
+
+    var added = 0;
+    var updated = 0;
+
+    for (final t in tracks) {
+      final artistId = await _artistId(t.artist, artistIds);
+      final albumId = t.album == null
+          ? null
+          : await _albumId(t.album!, artistId, t.year, albumIds);
+
+      final id = existing[t.path];
+      if (id == null) {
+        await _db.into(_db.songs).insert(
+              SongsCompanion.insert(
+                title: t.title,
+                artistId: artistId,
+                sourceType: SourceType.local,
+                filePath: Value(t.path),
+                albumId: Value(albumId),
+                durationMs: Value(t.durationMs),
+                trackNumber: Value(t.trackNumber),
+                genre: Value(t.genre),
+                artworkRef: Value(t.artworkPath),
+                fileSize: Value(t.fileSize),
+                fileModifiedAt: Value(t.modifiedAt),
+              ),
+            );
+        added++;
+      } else {
+        await (_db.update(_db.songs)..where((s) => s.id.equals(id))).write(
+          SongsCompanion(
+            title: Value(t.title),
+            artistId: Value(artistId),
+            albumId: Value(albumId),
+            durationMs: Value(t.durationMs),
+            trackNumber: Value(t.trackNumber),
+            genre: Value(t.genre),
+            artworkRef: Value(t.artworkPath),
+            fileSize: Value(t.fileSize),
+            fileModifiedAt: Value(t.modifiedAt),
+            isMissing: const Value(false),
+            updatedAt: Value(now),
+          ),
+        );
+        updated++;
+      }
+    }
+
+    return (existing: existing, added: added, updated: updated);
+  }
+
+  @override
+  Future<ImportSummary> importFiles(List<ScannedTrack> tracks) {
+    return _db.transaction(() async {
+      final result = await _upsert(tracks, DateTime.now());
+      return ImportSummary(
+        added: result.added,
+        updated: result.updated,
+        missing: 0,
+      );
+    });
+  }
+
+  @override
+  Future<int> refreshLooseFiles({bool Function(String path)? exists}) {
+    final fileExists = exists ?? (String path) => File(path).existsSync();
+    return _db.transaction(() async {
+      final folders = await _db.select(_db.musicDirectories).get();
+      final songs = await (_db.select(_db.songs)
+            ..where((s) => s.sourceType.equalsValue(SourceType.local)))
+          .get();
+
+      var missing = 0;
+      for (final s in songs) {
+        final file = s.filePath;
+        if (file == null || folders.any((d) => p.isWithin(d.path, file))) {
+          continue;
+        }
+        final gone = !fileExists(file);
+        if (gone) missing++;
+        if (gone == s.isMissing) continue;
+        await (_db.update(_db.songs)..where((t) => t.id.equals(s.id))).write(
+          SongsCompanion(
+            isMissing: Value(gone),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+      return missing;
+    });
+  }
+
+  @override
+  Future<void> removeSong(int songId) {
+    return _db.transaction(() async {
+      await _deleteSong(songId);
+      await _removeOrphans();
+    });
+  }
+
+  /// Favorites have no foreign key. Everything else cascades.
+  Future<void> _deleteSong(int id) async {
+    await (_db.delete(_db.favorites)
+          ..where((f) =>
+              f.entityType.equalsValue(FavoriteType.song) &
+              f.entityId.equals(id)))
+        .go();
+    await (_db.delete(_db.songs)..where((s) => s.id.equals(id))).go();
+  }
+
   @override
   Stream<List<LibrarySong>> watchSongs() {
     final query = _db.select(_db.songs).join([
@@ -111,14 +185,10 @@ class DriftLibraryRepository implements LibraryRepository {
     return query.watch().map(
           (rows) => [
             for (final row in rows)
-              LibrarySong(
-                id: row.readTable(_db.songs).id,
-                title: row.readTable(_db.songs).title,
-                artist: row.readTable(_db.artists).name,
-                album: row.readTableOrNull(_db.albums)?.title,
-                durationMs: row.readTable(_db.songs).durationMs,
-                filePath: row.readTable(_db.songs).filePath,
-                isMissing: row.readTable(_db.songs).isMissing,
+              librarySongFromRow(
+                row.readTable(_db.songs),
+                row.readTable(_db.artists),
+                row.readTableOrNull(_db.albums),
               ),
           ],
         );
@@ -163,13 +233,7 @@ class DriftLibraryRepository implements LibraryRepository {
       }
 
       for (final id in removed) {
-        // Favorites have no foreign key. Everything else cascades.
-        await (_db.delete(_db.favorites)
-              ..where((f) =>
-                  f.entityType.equalsValue(FavoriteType.song) &
-                  f.entityId.equals(id)))
-            .go();
-        await (_db.delete(_db.songs)..where((s) => s.id.equals(id))).go();
+        await _deleteSong(id);
       }
       await (_db.delete(_db.musicDirectories)
             ..where((d) => d.path.equals(path)))

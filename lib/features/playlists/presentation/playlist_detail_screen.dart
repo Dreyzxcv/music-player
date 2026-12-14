@@ -170,6 +170,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
                           ? s.artist
                           : '${s.artist} · ${s.album}',
                       durationMs: s.durationMs,
+                      artworkPath: s.artworkPath,
                       isMissing: s.isMissing,
                       isCurrent: s.id == currentId,
                       onTap: () => ref

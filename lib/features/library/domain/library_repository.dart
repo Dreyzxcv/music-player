@@ -20,6 +20,16 @@ abstract interface class LibraryRepository {
     required List<ScannedTrack> tracks,
   });
 
+  /// Adds or updates individually picked files. No folder is recorded and
+  /// nothing is marked missing.
+  Future<ImportSummary> importFiles(List<ScannedTrack> tracks);
+
+  /// Checks songs that no music folder covers. Returns how many are missing.
+  Future<int> refreshLooseFiles({bool Function(String path)? exists});
+
+  /// Removes one song from the library. The file on disk is not touched.
+  Future<void> removeSong(int songId);
+
   Stream<List<LibrarySong>> watchSongs();
 
   Stream<List<MusicFolder>> watchFolders();

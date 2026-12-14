@@ -7,6 +7,10 @@ class LibrarySong {
     required this.isMissing,
     this.album,
     this.filePath,
+    this.artworkPath,
+    this.genre,
+    this.trackNumber,
+    this.dateAdded,
   });
 
   final int id;
@@ -16,4 +20,8 @@ class LibrarySong {
   final int durationMs;
   final String? filePath;
   final bool isMissing;
+  final String? artworkPath;
+  final String? genre;
+  final int? trackNumber;
+  final DateTime? dateAdded;
 }

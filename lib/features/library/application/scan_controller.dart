@@ -2,16 +2,24 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/services/permissions.dart';
 import '../../player/application/player_controller.dart';
 import '../data/library_scanner.dart';
 import '../data/taglib_metadata_reader.dart';
+import '../domain/audio_formats.dart';
 import 'library_providers.dart';
 
 final libraryScannerProvider = Provider<LibraryScanner>(
-  (ref) => LibraryScanner(const TagLibMetadataReader()),
+  (ref) => LibraryScanner(
+    const TagLibMetadataReader(artworkDirectory: _artworkDirectory),
+  ),
 );
+
+Future<String> _artworkDirectory() async =>
+    path.join((await getApplicationSupportDirectory()).path, 'artwork');
 
 class ScanState {
   const ScanState({this.isScanning = false, this.message, this.isError = false});
@@ -32,6 +40,34 @@ class ScanController extends Notifier<ScanState> {
     if (dir == null) return;
 
     await _scan([dir], isRescan: false);
+  }
+
+  /// Imports individually picked files. Desktop only: Android's picker hands
+  /// out temporary copies that would later go missing.
+  Future<void> addFiles() async {
+    if (state.isScanning) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: [
+        for (final e in supportedAudioExtensions) e.substring(1),
+      ],
+    );
+    final files = [for (final f in picked) ?f.path];
+    if (files.isEmpty) return;
+
+    state = const ScanState(isScanning: true, message: 'Importing…');
+    try {
+      final tracks = await ref.read(libraryScannerProvider).readFiles(files);
+      final s =
+          await ref.read(libraryRepositoryProvider).importFiles(tracks);
+      final skipped = files.length - tracks.length;
+      state = ScanState(
+        message: '${s.added} added, ${s.updated} updated, $skipped skipped',
+        isError: tracks.isEmpty,
+      );
+    } catch (e) {
+      state = ScanState(message: 'Import failed: $e', isError: true);
+    }
   }
 
   Future<void> rescan(List<String> folders) async {
@@ -88,6 +124,11 @@ class ScanController extends Notifier<ScanState> {
         added += s.added;
         updated += s.updated;
         missing += s.missing;
+      }
+
+      if (isRescan) {
+        missing +=
+            await ref.read(libraryRepositoryProvider).refreshLooseFiles();
       }
 
       final summary = '$added added, $updated updated, $missing missing';

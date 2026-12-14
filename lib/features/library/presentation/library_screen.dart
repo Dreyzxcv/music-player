@@ -1,66 +1,46 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/song_row.dart';
+import '../../../app/theme/spacing.dart';
+import '../../../core/widgets/artwork.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../favorites/application/favorites_providers.dart';
-import '../../favorites/presentation/favorite_button.dart';
-import '../../player/application/player_controller.dart';
-import '../../playlists/presentation/playlist_dialogs.dart';
+import '../../history/application/history_providers.dart';
 import '../application/library_providers.dart';
+import '../domain/library_collections.dart';
 import '../domain/library_song.dart';
-import '../../../app/theme/spacing.dart';
+import 'collection_screen.dart';
+import 'library_song_tile.dart';
 
-enum _RowAction { playNext, addToQueue, addToPlaylist }
+enum LibraryView {
+  all('All songs'),
+  liked('Liked songs'),
+  albums('Albums'),
+  artists('Artists'),
+  genres('Genres'),
+  added('Recently added'),
+  played('Recently played');
 
-/// True when the library shows liked songs only.
-final likedOnlyProvider =
-    NotifierProvider<LikedOnly, bool>(LikedOnly.new);
+  const LibraryView(this.label);
+  final String label;
+}
 
-class LikedOnly extends Notifier<bool> {
+final libraryViewProvider =
+    NotifierProvider<LibraryViewChoice, LibraryView>(LibraryViewChoice.new);
+
+class LibraryViewChoice extends Notifier<LibraryView> {
   @override
-  bool build() => false;
+  LibraryView build() => LibraryView.all;
 
-  void set(bool value) => state = value;
+  void set(LibraryView value) => state = value;
 }
 
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
-  void _onAction(
-    BuildContext context,
-    WidgetRef ref,
-    _RowAction action,
-    LibrarySong song,
-  ) {
-    if (action == _RowAction.addToPlaylist) {
-      showAddToPlaylist(context, ref, song);
-      return;
-    }
-    final player = ref.read(playerControllerProvider.notifier);
-    final message = switch (action) {
-      _RowAction.playNext => 'Playing next',
-      _RowAction.addToQueue => 'Added to queue',
-      _RowAction.addToPlaylist => '', // handled above
-    };
-    switch (action) {
-      case _RowAction.playNext:
-        player.playNext(song);
-      case _RowAction.addToQueue:
-        player.addToQueue(song);
-      case _RowAction.addToPlaylist:
-        break;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final songs = ref.watch(songsProvider);
-    final currentId =
-        ref.watch(playerControllerProvider.select((s) => s.current?.id));
 
     return songs.when(
       loading: () => const LoadingState(),
@@ -76,11 +56,7 @@ class LibraryScreen extends ConsumerWidget {
             message: 'Add a music folder in Settings to import your songs.',
           );
         }
-        final likedOnly = ref.watch(likedOnlyProvider);
-        final liked = ref.watch(favoriteSongIdsProvider).value ?? const <int>{};
-        final visible = likedOnly
-            ? list.where((s) => liked.contains(s.id)).toList()
-            : list;
+        final view = ref.watch(libraryViewProvider);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,77 +65,108 @@ class LibraryScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(Spacing.sm),
               child: Wrap(
                 spacing: Spacing.sm,
+                runSpacing: Spacing.sm,
                 children: [
-                  ChoiceChip(
-                    label: const Text('All songs'),
-                    selected: !likedOnly,
-                    onSelected: (_) =>
-                        ref.read(likedOnlyProvider.notifier).set(false),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Liked songs'),
-                    selected: likedOnly,
-                    onSelected: (_) =>
-                        ref.read(likedOnlyProvider.notifier).set(true),
-                  ),
+                  for (final v in LibraryView.values)
+                    ChoiceChip(
+                      label: Text(v.label),
+                      selected: v == view,
+                      onSelected: (_) =>
+                          ref.read(libraryViewProvider.notifier).set(v),
+                    ),
                 ],
               ),
             ),
-            Expanded(
-              child: visible.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.favorite_border_rounded,
-                      title: 'No liked songs yet',
-                      message: 'Tap the heart on a song to add it here.',
-                    )
-                  : ListView.builder(
-                      itemCount: visible.length,
-                      itemExtent: 64,
-                      itemBuilder: (context, i) {
-                        final s = visible[i];
-                        return SongRow(
-                          title: s.title,
-                          subtitle: s.album == null
-                              ? s.artist
-                              : '${s.artist} · ${s.album}',
-                          durationMs: s.durationMs,
-                          isMissing: s.isMissing,
-                          isCurrent: s.id == currentId,
-                          onTap: () => ref
-                              .read(playerControllerProvider.notifier)
-                              .playQueue(visible, i),
-                          action: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FavoriteButton(songId: s.id),
-                              PopupMenuButton<_RowAction>(
-                                tooltip: 'More',
-                                enabled: !s.isMissing,
-                                icon: const Icon(Icons.more_vert_rounded),
-                                onSelected: (a) =>
-                                    _onAction(context, ref, a, s),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: _RowAction.playNext,
-                                    child: Text('Play next'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: _RowAction.addToQueue,
-                                    child: Text('Add to queue'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: _RowAction.addToPlaylist,
-                                    child: Text('Add to playlist'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-            ),
+            Expanded(child: _content(ref, view, list)),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _content(WidgetRef ref, LibraryView view, List<LibrarySong> list) {
+    switch (view) {
+      case LibraryView.all:
+        return _songList(list);
+      case LibraryView.liked:
+        final liked = ref.watch(favoriteSongIdsProvider).value ?? const <int>{};
+        final visible = list.where((s) => liked.contains(s.id)).toList();
+        return visible.isEmpty
+            ? const EmptyState(
+                icon: Icons.favorite_border_rounded,
+                title: 'No liked songs yet',
+                message: 'Tap the heart on a song to add it here.',
+              )
+            : _songList(visible);
+      case LibraryView.added:
+        return _songList(recentlyAdded(list));
+      case LibraryView.played:
+        final stats = ref.watch(songStatsProvider);
+        final visible = recentlyPlayed(list, stats.value ?? const []);
+        if (stats.isLoading) return const LoadingState();
+        return visible.isEmpty
+            ? const EmptyState(
+                icon: Icons.history_rounded,
+                title: 'Nothing played yet',
+                message: 'Songs show up after 30 seconds of listening.',
+              )
+            : _songList(visible);
+      case LibraryView.albums:
+        return _CollectionList(list, CollectionKind.album);
+      case LibraryView.artists:
+        return _CollectionList(list, CollectionKind.artist);
+      case LibraryView.genres:
+        return _CollectionList(list, CollectionKind.genre);
+    }
+  }
+
+  Widget _songList(List<LibrarySong> songs) => ListView.builder(
+        itemCount: songs.length,
+        itemExtent: 64,
+        itemBuilder: (_, i) => LibrarySongTile(songs: songs, index: i),
+      );
+}
+
+class _CollectionList extends StatelessWidget {
+  const _CollectionList(this.songs, this.kind);
+
+  final List<LibrarySong> songs;
+  final CollectionKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = groupSongs(songs, kind);
+    if (items.isEmpty) {
+      return EmptyState(
+        icon: Icons.album_rounded,
+        title: 'No ${kind.plural} found',
+        message: 'Your files have no tags for this.',
+      );
+    }
+    return ListView.builder(
+      itemCount: items.length,
+      itemExtent: 64,
+      itemBuilder: (context, i) {
+        final c = items[i];
+        return ListTile(
+          leading: Artwork(
+            path: c.artworkPath,
+            size: 44,
+            icon: switch (kind) {
+              CollectionKind.album => Icons.album_rounded,
+              CollectionKind.artist => Icons.person_rounded,
+              CollectionKind.genre => Icons.category_rounded,
+            },
+          ),
+          title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: c.subtitle == null
+              ? null
+              : Text(
+                  c.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+          onTap: () => openCollection(context, kind, c),
         );
       },
     );

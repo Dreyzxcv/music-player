@@ -13,7 +13,7 @@ class ScannedTrack {
     this.genre,
     this.year,
     this.trackNumber,
-    this.hasCover = false,
+    this.artworkPath,
   });
 
   final String path;
@@ -26,5 +26,7 @@ class ScannedTrack {
   final int durationMs;
   final int fileSize;
   final DateTime modifiedAt;
-  final bool hasCover;
+
+  /// Cached copy of the embedded cover image, if the file has one.
+  final String? artworkPath;
 }

@@ -27,8 +27,12 @@ class LibraryScanner {
     return found;
   }
 
-  Future<List<ScannedTrack>> scan(String directory) async {
-    final paths = await findAudioFiles(directory);
+  Future<List<ScannedTrack>> scan(String directory) async =>
+      readFiles(await findAudioFiles(directory));
+
+  /// Reads metadata for [paths], skipping unsupported extensions.
+  Future<List<ScannedTrack>> readFiles(List<String> files) async {
+    final paths = files.where(isSupportedAudioFile).toList();
     final tracks = <ScannedTrack>[];
 
     for (var i = 0; i < paths.length; i += chunkSize) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/colors.dart';
 import '../../../app/theme/spacing.dart';
+import '../../../core/widgets/artwork.dart';
 import '../../favorites/presentation/favorite_button.dart';
 import '../application/player_controller.dart';
 import '../domain/playback_state.dart';
@@ -102,18 +103,7 @@ class _NowPlayingInfo extends ConsumerWidget {
 
     return Row(
       children: [
-        Container(
-          width: compact ? 40 : 48,
-          height: compact ? 40 : 48,
-          decoration: BoxDecoration(
-            color: MelodyColors.outline,
-            borderRadius: BorderRadius.circular(Spacing.sm),
-          ),
-          child: const Icon(
-            Icons.music_note_rounded,
-            color: MelodyColors.textSecondary,
-          ),
-        ),
+        Artwork(path: song?.artworkPath, size: compact ? 40 : 48),
         const SizedBox(width: Spacing.md),
         Expanded(
           child: Column(

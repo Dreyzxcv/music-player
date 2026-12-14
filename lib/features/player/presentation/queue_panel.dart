@@ -95,6 +95,7 @@ class _QueuePanelState extends ConsumerState<QueuePanel> {
                         key: ValueKey('queue-$i'),
                         title: s.title,
                         subtitle: s.artist,
+                        artworkPath: s.artworkPath,
                         durationMs: s.durationMs,
                         isMissing: s.isMissing,
                         isCurrent: i == currentIndex,

@@ -8,6 +8,27 @@ class DriftHistoryRepository implements HistoryRepository {
 
   final AppDatabase _db;
 
+  @override
+  Stream<List<SongPlayStats>> watchSongStats() {
+    final history = _db.listeningHistory;
+    final plays = history.id.count();
+    final last = history.playedAt.max();
+    final query = _db.selectOnly(history)
+      ..addColumns([history.songId, plays, last])
+      ..groupBy([history.songId]);
+
+    return query.watch().map(
+          (rows) => [
+            for (final row in rows)
+              SongPlayStats(
+                songId: row.read(history.songId)!,
+                plays: row.read(plays)!,
+                lastPlayed: row.read(last)!,
+              ),
+          ],
+        );
+  }
+
   // Only local tracks are played today. When YouTube Music handoff arrives
   // (Phase 3) the source type becomes a parameter.
   @override

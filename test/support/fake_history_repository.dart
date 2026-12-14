@@ -14,6 +14,9 @@ class FakeHistoryRepository implements HistoryRepository {
   bool failRecord = false;
 
   @override
+  Stream<List<SongPlayStats>> watchSongStats() => Stream.value(const []);
+
+  @override
   Future<int> recordPlay({
     required int songId,
     required DateTime playedAt,

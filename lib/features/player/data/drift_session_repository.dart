@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../data/database/app_database.dart';
+import '../../library/data/song_mapper.dart';
 import '../../library/domain/library_song.dart';
 import '../domain/playback_session.dart';
 import '../domain/repeat_mode.dart';
@@ -32,15 +33,10 @@ class DriftSessionRepository implements SessionRepository {
 
     for (final row in rows) {
       final entry = row.readTable(_db.playbackQueue);
-      final s = row.readTable(_db.songs);
-      final song = LibrarySong(
-        id: s.id,
-        title: s.title,
-        artist: row.readTable(_db.artists).name,
-        album: row.readTableOrNull(_db.albums)?.title,
-        durationMs: s.durationMs,
-        filePath: s.filePath,
-        isMissing: s.isMissing,
+      final song = librarySongFromRow(
+        row.readTable(_db.songs),
+        row.readTable(_db.artists),
+        row.readTableOrNull(_db.albums),
       );
       if (entry.isCurrent) currentIndex = queue.length;
       queue.add(song);

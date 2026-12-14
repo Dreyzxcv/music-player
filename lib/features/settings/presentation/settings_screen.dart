@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,6 +47,18 @@ class SettingsScreen extends ConsumerWidget {
             label: Text(scan.isScanning ? 'Scanning…' : 'Add music folder'),
           ),
         ),
+        // Android's picker returns temporary copies, so folders only there.
+        if (!Platform.isAndroid)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: scan.isScanning
+                  ? null
+                  : () => ref.read(scanControllerProvider.notifier).addFiles(),
+              icon: const Icon(Icons.audio_file_rounded),
+              label: const Text('Add files'),
+            ),
+          ),
         for (final folder in folders)
           _FolderTile(folder: folder, busy: scan.isScanning),
         if (folders.length > 1)

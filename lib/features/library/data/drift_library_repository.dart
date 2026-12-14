@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import '../../../data/database/app_database.dart';
 import '../domain/library_repository.dart';
 import '../domain/library_song.dart';
+import '../domain/music_folder.dart';
 import '../domain/scanned_track.dart';
 
 class DriftLibraryRepository implements LibraryRepository {
@@ -121,6 +122,78 @@ class DriftLibraryRepository implements LibraryRepository {
               ),
           ],
         );
+  }
+
+  @override
+  Stream<List<MusicFolder>> watchFolders() {
+    final query = _db.select(_db.musicDirectories)
+      ..orderBy([(d) => OrderingTerm(expression: d.path)]);
+
+    return query.watch().map(
+          (rows) => [
+            for (final d in rows)
+              MusicFolder(
+                path: d.path,
+                trackCount: d.trackCount,
+                lastScannedAt: d.lastScannedAt,
+              ),
+          ],
+        );
+  }
+
+  @override
+  Future<Set<int>> removeFolder(String path) {
+    return _db.transaction(() async {
+      final folders = await _db.select(_db.musicDirectories).get();
+      final others = [
+        for (final d in folders)
+          if (d.path != path) d.path,
+      ];
+      final songs = await (_db.select(_db.songs)
+            ..where((s) => s.sourceType.equalsValue(SourceType.local)))
+          .get();
+
+      final removed = <int>{};
+      for (final s in songs) {
+        final file = s.filePath;
+        if (file == null || !p.isWithin(path, file)) continue;
+        // Folders can overlap; keep songs another folder still covers.
+        if (others.any((o) => p.isWithin(o, file))) continue;
+        removed.add(s.id);
+      }
+
+      for (final id in removed) {
+        // Favorites have no foreign key. Everything else cascades.
+        await (_db.delete(_db.favorites)
+              ..where((f) =>
+                  f.entityType.equalsValue(FavoriteType.song) &
+                  f.entityId.equals(id)))
+            .go();
+        await (_db.delete(_db.songs)..where((s) => s.id.equals(id))).go();
+      }
+      await (_db.delete(_db.musicDirectories)
+            ..where((d) => d.path.equals(path)))
+          .go();
+      await _removeOrphans();
+      return removed;
+    });
+  }
+
+  /// Drops albums and artists that no song uses anymore.
+  Future<void> _removeOrphans() async {
+    await _db.customUpdate(
+      'DELETE FROM albums WHERE id NOT IN '
+      '(SELECT album_id FROM songs WHERE album_id IS NOT NULL)',
+      updates: {_db.albums},
+      updateKind: UpdateKind.delete,
+    );
+    await _db.customUpdate(
+      'DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM songs) '
+      'AND id NOT IN '
+      '(SELECT artist_id FROM albums WHERE artist_id IS NOT NULL)',
+      updates: {_db.artists},
+      updateKind: UpdateKind.delete,
+    );
   }
 
   Future<int> _artistId(String name, Map<String, int> cache) async {

@@ -1,4 +1,5 @@
 import 'library_song.dart';
+import 'music_folder.dart';
 import 'scanned_track.dart';
 
 class ImportSummary {
@@ -20,6 +21,12 @@ abstract interface class LibraryRepository {
   });
 
   Stream<List<LibrarySong>> watchSongs();
+
+  Stream<List<MusicFolder>> watchFolders();
+
+  /// Forgets a folder and its songs. Files on disk are not touched.
+  /// Returns the ids of the songs that were removed.
+  Future<Set<int>> removeFolder(String path);
 }
 
 String normalizeName(String value) =>

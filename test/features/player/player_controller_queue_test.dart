@@ -217,4 +217,25 @@ void main() {
     expect(state().repeat, isNot(equals(PlaybackState().repeat)));
     expect(engine.calls.last, 'pause');
   });
+
+  group('removeSongs', () {
+    test('keeps playing when other songs are removed', () async {
+      await controller().playQueue(songs, 2);
+      await controller().removeSongs({1, 4});
+
+      expect(queueIds(), [2, 3]);
+      expect(state().current?.id, 3);
+      expect(engine.loaded.length, 1);
+    });
+
+    test('stops when the current song is removed', () async {
+      await controller().playQueue(songs, 0);
+      await controller().removeSongs({1});
+
+      expect(queueIds(), [2, 3, 4]);
+      expect(state().current, isNull);
+      expect(state().status, PlaybackStatus.idle);
+      expect(engine.calls.last, 'pause');
+    });
+  });
 }

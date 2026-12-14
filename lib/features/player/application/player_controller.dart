@@ -237,6 +237,39 @@ class PlayerController extends Notifier<PlaybackState> {
     await _playAt(target);
   }
 
+  /// Drops songs that left the library. Playback stops if the current track
+  /// is one of them.
+  Future<void> removeSongs(Set<int> ids) async {
+    if (!state.queue.any((s) => ids.contains(s.id))) return;
+
+    bool keep(LibrarySong s) => !ids.contains(s.id);
+    final queue = List<LibrarySong>.unmodifiable(state.queue.where(keep));
+    final original =
+        List<LibrarySong>.unmodifiable(state.originalQueue.where(keep));
+    final index = state.currentIndex;
+    final current = state.current;
+
+    if (index != null && current != null && keep(current)) {
+      state = state.copyWith(
+        queue: queue,
+        originalQueue: original,
+        currentIndex: state.queue.take(index).where(keep).length,
+      );
+      return;
+    }
+
+    _loadToken++;
+    await _engine.pause();
+    state = state.copyWith(
+      queue: queue,
+      originalQueue: original,
+      status: PlaybackStatus.idle,
+      duration: Duration.zero,
+      clearCurrentIndex: true,
+      clearError: true,
+    );
+  }
+
   /// [to] is the final index after the move (not Flutter's raw onReorder value).
   void moveInQueue(int from, int to) {
     final n = state.queue.length;

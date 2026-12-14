@@ -11,6 +11,7 @@ class SongRow extends StatelessWidget {
     required this.subtitle,
     required this.durationMs,
     this.isMissing = false,
+    this.isCurrent = false,
     this.onTap,
   });
 
@@ -18,10 +19,15 @@ class SongRow extends StatelessWidget {
   final String subtitle;
   final int durationMs;
   final bool isMissing;
+
+  /// True for the song that is currently loaded in the player.
+  final bool isCurrent;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+
     return ListTile(
       enabled: !isMissing,
       onTap: onTap,
@@ -32,10 +38,17 @@ class SongRow extends StatelessWidget {
           color: MelodyColors.outline,
           borderRadius: BorderRadius.circular(Spacing.sm),
         ),
-        child: const Icon(Icons.music_note_rounded,
-            color: MelodyColors.textSecondary),
+        child: Icon(
+          isCurrent ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
+          color: isCurrent ? accent : MelodyColors.textSecondary,
+        ),
       ),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: isCurrent ? TextStyle(color: accent) : null,
+      ),
       subtitle: Text(
         isMissing ? '$subtitle · file missing' : subtitle,
         maxLines: 1,

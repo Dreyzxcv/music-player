@@ -4,12 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:melody/app/melody_app.dart';
 import 'package:melody/features/library/application/library_providers.dart';
 import 'package:melody/features/library/domain/library_song.dart';
+import 'package:melody/features/player/application/player_providers.dart';
+
+import '../../support/fake_audio_engine.dart';
 
 Widget app() => ProviderScope(
       overrides: [
         songsProvider.overrideWith(
           (ref) => Stream.value(const <LibrarySong>[]),
         ),
+        audioEngineProvider.overrideWithValue(FakeAudioEngine()),
       ],
       child: const MelodyApp(),
     );

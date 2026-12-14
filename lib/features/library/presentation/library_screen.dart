@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/song_row.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../player/application/player_controller.dart';
 import '../application/library_providers.dart';
 
 class LibraryScreen extends ConsumerWidget {
@@ -11,6 +12,8 @@ class LibraryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final songs = ref.watch(songsProvider);
+    final currentId =
+        ref.watch(playerControllerProvider.select((s) => s.current?.id));
 
     return songs.when(
       loading: () => const LoadingState(),
@@ -36,6 +39,10 @@ class LibraryScreen extends ConsumerWidget {
               subtitle: s.album == null ? s.artist : '${s.artist} · ${s.album}',
               durationMs: s.durationMs,
               isMissing: s.isMissing,
+              isCurrent: s.id == currentId,
+              onTap: () => ref
+                  .read(playerControllerProvider.notifier)
+                  .playQueue(list, i),
             );
           },
         );

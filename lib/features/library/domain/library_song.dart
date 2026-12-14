@@ -11,6 +11,8 @@ class LibrarySong {
     this.genre,
     this.trackNumber,
     this.dateAdded,
+    this.artistId,
+    this.albumId,
   });
 
   final int id;
@@ -24,4 +26,6 @@ class LibrarySong {
   final String? genre;
   final int? trackNumber;
   final DateTime? dateAdded;
+  final int? artistId;
+  final int? albumId;
 }

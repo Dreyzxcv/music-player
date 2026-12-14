@@ -5,6 +5,7 @@ import '../../../app/theme/spacing.dart';
 import '../../../core/widgets/artwork.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../favorites/application/favorites_providers.dart';
+import '../../favorites/presentation/favorite_button.dart';
 import '../../history/application/history_providers.dart';
 import '../application/library_providers.dart';
 import '../domain/library_collections.dart';
@@ -33,6 +34,17 @@ class LibraryViewChoice extends Notifier<LibraryView> {
   LibraryView build() => LibraryView.all;
 
   void set(LibraryView value) => state = value;
+}
+
+/// True when the albums and artists views list liked entries only.
+final likedCollectionsOnlyProvider =
+    NotifierProvider<LikedCollectionsOnly, bool>(LikedCollectionsOnly.new);
+
+class LikedCollectionsOnly extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
 }
 
 class LibraryScreen extends ConsumerWidget {
@@ -127,48 +139,83 @@ class LibraryScreen extends ConsumerWidget {
       );
 }
 
-class _CollectionList extends StatelessWidget {
+class _CollectionList extends ConsumerWidget {
   const _CollectionList(this.songs, this.kind);
 
   final List<LibrarySong> songs;
   final CollectionKind kind;
 
   @override
-  Widget build(BuildContext context) {
-    final items = groupSongs(songs, kind);
-    if (items.isEmpty) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = groupSongs(songs, kind);
+    if (all.isEmpty) {
       return EmptyState(
         icon: Icons.album_rounded,
         title: 'No ${kind.plural} found',
         message: 'Your files have no tags for this.',
       );
     }
-    return ListView.builder(
-      itemCount: items.length,
-      itemExtent: 64,
-      itemBuilder: (context, i) {
-        final c = items[i];
-        return ListTile(
-          leading: Artwork(
-            path: c.artworkPath,
-            size: 44,
-            icon: switch (kind) {
-              CollectionKind.album => Icons.album_rounded,
-              CollectionKind.artist => Icons.person_rounded,
-              CollectionKind.genre => Icons.category_rounded,
-            },
+
+    final type = kind.favoriteType;
+    final likedOnly = type != null && ref.watch(likedCollectionsOnlyProvider);
+    var items = all;
+    if (type != null && likedOnly) {
+      final liked =
+          ref.watch(favoriteIdsProvider(type)).value ?? const <int>{};
+      items = all.where((c) => liked.contains(c.favoriteId(kind))).toList();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (type != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+            child: FilterChip(
+              label: const Text('Liked only'),
+              selected: likedOnly,
+              onSelected: ref.read(likedCollectionsOnlyProvider.notifier).set,
+            ),
           ),
-          title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: c.subtitle == null
-              ? null
-              : Text(
-                  c.subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: items.isEmpty
+              ? EmptyState(
+                  icon: Icons.favorite_border_rounded,
+                  title: 'No liked ${kind.plural} yet',
+                  message: 'Tap the heart to add one.',
+                )
+              : ListView.builder(
+                  itemCount: items.length,
+                  itemExtent: 64,
+                  itemBuilder: (context, i) => _tile(context, items[i]),
                 ),
-          onTap: () => openCollection(context, kind, c),
-        );
-      },
+        ),
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context, SongCollection c) {
+    final type = kind.favoriteType;
+    final id = c.favoriteId(kind);
+
+    return ListTile(
+      leading: Artwork(
+        path: c.artworkPath,
+        size: 44,
+        icon: switch (kind) {
+          CollectionKind.album => Icons.album_rounded,
+          CollectionKind.artist => Icons.person_rounded,
+          CollectionKind.genre => Icons.category_rounded,
+        },
+      ),
+      title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: c.subtitle == null
+          ? null
+          : Text(c.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: type == null || id == null
+          ? null
+          : FavoriteButton.of(type: type, id: id),
+      onTap: () => openCollection(context, kind, c),
     );
   }
 }

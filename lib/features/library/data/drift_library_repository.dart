@@ -258,6 +258,15 @@ class DriftLibraryRepository implements LibraryRepository {
       updates: {_db.artists},
       updateKind: UpdateKind.delete,
     );
+    // Favorites have no foreign key, so drop the ones left pointing nowhere.
+    await _db.customUpdate(
+      "DELETE FROM favorites WHERE (entity_type = 'album' "
+      'AND entity_id NOT IN (SELECT id FROM albums)) '
+      "OR (entity_type = 'artist' "
+      'AND entity_id NOT IN (SELECT id FROM artists))',
+      updates: {_db.favorites},
+      updateKind: UpdateKind.delete,
+    );
   }
 
   Future<int> _artistId(String name, Map<String, int> cache) async {

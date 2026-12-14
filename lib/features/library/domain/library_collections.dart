@@ -1,13 +1,17 @@
+import '../../../data/database/tables/enums.dart';
 import '../../history/domain/history_repository.dart';
 import 'library_song.dart';
 
 enum CollectionKind {
-  album('albums'),
-  artist('artists'),
-  genre('genres');
+  album('albums', FavoriteType.album),
+  artist('artists', FavoriteType.artist),
+  genre('genres', null);
 
-  const CollectionKind(this.plural);
+  const CollectionKind(this.plural, this.favoriteType);
   final String plural;
+
+  /// Null when this kind cannot be liked.
+  final FavoriteType? favoriteType;
 }
 
 /// An album, artist or genre with its songs.
@@ -24,6 +28,15 @@ class SongCollection {
   final String title;
   final String? subtitle;
   final List<LibrarySong> songs;
+
+  /// Database id used to like an album or artist. Genres cannot be liked.
+  int? favoriteId(CollectionKind kind) => songs.isEmpty
+      ? null
+      : switch (kind) {
+          CollectionKind.album => songs.first.albumId,
+          CollectionKind.artist => songs.first.artistId,
+          CollectionKind.genre => null,
+        };
 
   String? get artworkPath {
     for (final s in songs) {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/state_views.dart';
+import '../../favorites/presentation/favorite_button.dart';
 import '../../player/application/player_controller.dart';
 import '../application/library_providers.dart';
 import '../domain/library_collections.dart';
@@ -39,17 +40,20 @@ class CollectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(songsProvider).value ?? const [];
-    final songs = groupSongs(library, kind)
-            .where((c) => c.key == collectionKey)
-            .firstOrNull
-            ?.songs ??
-        const [];
+    final collection = groupSongs(library, kind)
+        .where((c) => c.key == collectionKey)
+        .firstOrNull;
+    final songs = collection?.songs ?? const [];
+    final type = kind.favoriteType;
+    final favoriteId = collection?.favoriteId(kind);
     final first = songs.indexWhere((s) => !s.isMissing);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [
+          if (type != null && favoriteId != null)
+            FavoriteButton.of(type: type, id: favoriteId),
           IconButton(
             tooltip: 'Play all',
             onPressed: first < 0

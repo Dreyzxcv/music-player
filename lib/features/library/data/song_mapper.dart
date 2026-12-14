@@ -15,4 +15,6 @@ LibrarySong librarySongFromRow(Song song, Artist artist, Album? album) =>
       genre: song.genre,
       trackNumber: song.trackNumber,
       dateAdded: song.dateAdded,
+      artistId: song.artistId,
+      albumId: song.albumId,
     );

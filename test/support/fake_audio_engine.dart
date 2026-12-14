@@ -16,6 +16,7 @@ class FakeAudioEngine implements AudioEngine {
   double volume = 1;
 
   void complete() => _completed.add(null);
+  void emitPosition(Duration position) => _position.add(position);
 
   Future<void> close() async {
     await _position.close();

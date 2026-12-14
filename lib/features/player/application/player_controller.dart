@@ -9,6 +9,7 @@ import '../domain/playback_state.dart';
 import '../domain/queue_logic.dart';
 import '../domain/repeat_mode.dart';
 import 'player_providers.dart';
+import '../domain/queue_edit.dart';
 
 class PlayerController extends Notifier<PlaybackState> {
   /// "Previous" restarts the current track when it has played longer than this.
@@ -143,6 +144,104 @@ class PlayerController extends Notifier<PlaybackState> {
         RepeatMode.all => RepeatMode.one,
         RepeatMode.one => RepeatMode.off,
       },
+    );
+  }
+
+    // ---- Queue editing ------------------------------------------------------
+
+  /// Jumps to the track at [index] in the current queue.
+  Future<void> playAt(int index) async {
+    if (index < 0 || index >= state.queue.length) return;
+    _failures = 0;
+    await _playAt(index);
+  }
+
+  Future<void> removeFromQueue(int index) async {
+    if (index < 0 || index >= state.queue.length) return;
+    final song = state.queue[index];
+    final edit = removeItem(state.queue, state.currentIndex, index);
+    final original = removeFirstById(state.originalQueue, song);
+
+    if (!edit.removedCurrent) {
+      state = state.copyWith(
+        queue: edit.queue,
+        originalQueue: original,
+        currentIndex: edit.currentIndex,
+      );
+      return;
+    }
+
+    // The playing track was removed: continue with whatever follows it.
+    // Starting the search at index - 1 makes nextIndex look at `index` first.
+    final target = nextIndex(edit.queue, index - 1, state.repeat);
+    if (target == null) {
+      _loadToken++;
+      await _engine.pause();
+      state = state.copyWith(
+        queue: edit.queue,
+        originalQueue: original,
+        status: PlaybackStatus.idle,
+        duration: Duration.zero,
+        clearCurrentIndex: true,
+      );
+      return;
+    }
+
+    state = state.copyWith(queue: edit.queue, originalQueue: original);
+    _failures = 0;
+    await _playAt(target);
+  }
+
+  /// [to] is the final index after the move (not Flutter's raw onReorder value).
+  void moveInQueue(int from, int to) {
+    final n = state.queue.length;
+    if (from == to || from < 0 || to < 0 || from >= n || to >= n) return;
+    final edit = moveItem(state.queue, state.currentIndex, from, to);
+    state = state.copyWith(
+      queue: edit.queue,
+      // Without shuffle the play order is the original order. With shuffle a
+      // manual reorder must not change what "unshuffle" restores.
+      originalQueue: state.shuffle ? state.originalQueue : edit.queue,
+      currentIndex: edit.currentIndex,
+    );
+  }
+
+  /// Inserts [song] right after the current track. Starts playing it when the
+  /// queue is empty.
+  Future<void> playNext(LibrarySong song) async {
+    if (state.queue.isEmpty) {
+      await playQueue([song], 0);
+      return;
+    }
+    final current = state.currentIndex;
+    final edit = insertItem(state.queue, current, (current ?? -1) + 1, song);
+    state = state.copyWith(
+      queue: edit.queue,
+      originalQueue: insertAfterSong(state.originalQueue, state.current, song),
+      currentIndex: edit.currentIndex,
+    );
+  }
+
+  /// Appends [song] to the queue. Starts playing it when the queue is empty.
+  Future<void> addToQueue(LibrarySong song) async {
+    if (state.queue.isEmpty) {
+      await playQueue([song], 0);
+      return;
+    }
+    state = state.copyWith(
+      queue: List.unmodifiable([...state.queue, song]),
+      originalQueue: List.unmodifiable([...state.originalQueue, song]),
+    );
+  }
+
+  /// Stops playback and empties the queue. Shuffle, repeat and volume stay.
+  Future<void> clearQueue() async {
+    _loadToken++;
+    await _engine.pause();
+    state = PlaybackState(
+      repeat: state.repeat,
+      shuffle: state.shuffle,
+      volume: state.volume,
     );
   }
 

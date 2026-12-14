@@ -49,11 +49,12 @@ class PlaybackState {
     double? volume,
     String? errorMessage,
     bool clearError = false,
+    bool clearCurrentIndex = false,
   }) {
     return PlaybackState(
       queue: queue ?? this.queue,
       originalQueue: originalQueue ?? this.originalQueue,
-      currentIndex: currentIndex ?? this.currentIndex,
+      currentIndex: clearCurrentIndex ? null : (currentIndex ?? this.currentIndex),
       status: status ?? this.status,
       duration: duration ?? this.duration,
       repeat: repeat ?? this.repeat,

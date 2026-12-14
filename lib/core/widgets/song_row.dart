@@ -13,6 +13,7 @@ class SongRow extends StatelessWidget {
     this.isMissing = false,
     this.isCurrent = false,
     this.onTap,
+    this.action,
   });
 
   final String title;
@@ -23,6 +24,9 @@ class SongRow extends StatelessWidget {
   /// True for the song that is currently loaded in the player.
   final bool isCurrent;
   final VoidCallback? onTap;
+
+  /// Optional widget shown after the duration (menu or remove button).
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -54,12 +58,18 @@ class SongRow extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(
-        formatDuration(durationMs),
-        style: Theme.of(context)
-            .textTheme
-            .bodySmall
-            ?.copyWith(color: MelodyColors.textSecondary),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatDuration(durationMs),
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: MelodyColors.textSecondary),
+          ),
+          ?action,
+        ],
       ),
     );
   }

@@ -5,9 +5,34 @@ import '../../../core/widgets/song_row.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../player/application/player_controller.dart';
 import '../application/library_providers.dart';
+import '../domain/library_song.dart';
+
+enum _RowAction { playNext, addToQueue }
 
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
+
+  void _onAction(
+    BuildContext context,
+    WidgetRef ref,
+    _RowAction action,
+    LibrarySong song,
+  ) {
+    final player = ref.read(playerControllerProvider.notifier);
+    final message = switch (action) {
+      _RowAction.playNext => 'Playing next',
+      _RowAction.addToQueue => 'Added to queue',
+    };
+    switch (action) {
+      case _RowAction.playNext:
+        player.playNext(song);
+      case _RowAction.addToQueue:
+        player.addToQueue(song);
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,6 +68,22 @@ class LibraryScreen extends ConsumerWidget {
               onTap: () => ref
                   .read(playerControllerProvider.notifier)
                   .playQueue(list, i),
+              action: PopupMenuButton<_RowAction>(
+                tooltip: 'More',
+                enabled: !s.isMissing,
+                icon: const Icon(Icons.more_vert_rounded),
+                onSelected: (a) => _onAction(context, ref, a, s),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: _RowAction.playNext,
+                    child: Text('Play next'),
+                  ),
+                  PopupMenuItem(
+                    value: _RowAction.addToQueue,
+                    child: Text('Add to queue'),
+                  ),
+                ],
+              ),
             );
           },
         );

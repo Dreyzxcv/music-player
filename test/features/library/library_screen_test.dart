@@ -5,6 +5,7 @@ import 'package:melody/features/library/application/library_providers.dart';
 import 'package:melody/features/library/domain/library_song.dart';
 import 'package:melody/features/library/presentation/library_screen.dart';
 import 'package:melody/features/player/application/player_providers.dart';
+import 'package:melody/features/player/application/player_controller.dart';
 
 import '../../support/fake_audio_engine.dart';
 
@@ -69,5 +70,42 @@ void main() {
 
     expect(engine.loaded, ['/music/2.mp3']);
     expect(engine.calls, ['play']);
+  });
+
+    testWidgets('row menu adds songs to the queue', (tester) async {
+    final engine = FakeAudioEngine();
+    addTearDown(engine.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioEngineProvider.overrideWithValue(engine),
+          songsProvider.overrideWith(
+            (ref) => Stream.value([fakeSong(1), fakeSong(2)]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: LibraryScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(LibraryScreen)));
+
+    // Empty queue: "Add to queue" starts playback.
+    await tester.tap(find.byTooltip('More').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to queue'));
+    await tester.pumpAndSettle();
+    expect(engine.loaded, ['/music/1.mp3']);
+
+    // Playing: "Play next" inserts after the current song without reloading.
+    await tester.tap(find.byTooltip('More').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play next'));
+    await tester.pumpAndSettle();
+
+    final queue = container.read(playerControllerProvider).queue;
+    expect(queue.map((s) => s.id).toList(), [1, 2]);
+    expect(engine.loaded.length, 1);
   });
 }

@@ -6,6 +6,7 @@ import '../../../app/theme/spacing.dart';
 import '../application/player_controller.dart';
 import '../domain/playback_state.dart';
 import 'player_controls.dart';
+import 'queue_panel.dart';
 import 'seek_bar.dart';
 import 'volume_control.dart';
 
@@ -31,7 +32,12 @@ class PlayerBar extends ConsumerWidget {
                   padding: const EdgeInsets.only(left: Spacing.md),
                   child: Row(
                     children: [
-                      Expanded(child: info),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => showQueueSheet(context),
+                          child: info,
+                        ),
+                      ),
                       const TransportControls(compact: true),
                     ],
                   ),
@@ -63,7 +69,10 @@ class PlayerBar extends ConsumerWidget {
                 flex: 3,
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: VolumeControl(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [QueueToggleButton(), VolumeControl()],
+                  ),
                 ),
               ),
             ],

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/colors.dart';
 import '../../../app/theme/spacing.dart';
+import '../../favorites/presentation/favorite_button.dart';
 import '../application/player_controller.dart';
 import '../domain/playback_state.dart';
 import 'player_controls.dart';
@@ -141,6 +142,7 @@ class _NowPlayingInfo extends ConsumerWidget {
             ],
           ),
         ),
+        if (song != null) FavoriteButton(songId: song.id),
       ],
     );
   }

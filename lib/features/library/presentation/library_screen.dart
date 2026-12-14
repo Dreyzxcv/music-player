@@ -3,11 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/song_row.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../favorites/application/favorites_providers.dart';
+import '../../favorites/presentation/favorite_button.dart';
 import '../../player/application/player_controller.dart';
 import '../application/library_providers.dart';
 import '../domain/library_song.dart';
+import '../../../app/theme/spacing.dart';
 
 enum _RowAction { playNext, addToQueue }
+
+/// True when the library shows liked songs only.
+final likedOnlyProvider =
+    NotifierProvider<LikedOnly, bool>(LikedOnly.new);
+
+class LikedOnly extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
 
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
@@ -54,38 +68,86 @@ class LibraryScreen extends ConsumerWidget {
             message: 'Add a music folder in Settings to import your songs.',
           );
         }
-        return ListView.builder(
-          itemCount: list.length,
-          itemExtent: 64,
-          itemBuilder: (context, i) {
-            final s = list[i];
-            return SongRow(
-              title: s.title,
-              subtitle: s.album == null ? s.artist : '${s.artist} · ${s.album}',
-              durationMs: s.durationMs,
-              isMissing: s.isMissing,
-              isCurrent: s.id == currentId,
-              onTap: () => ref
-                  .read(playerControllerProvider.notifier)
-                  .playQueue(list, i),
-              action: PopupMenuButton<_RowAction>(
-                tooltip: 'More',
-                enabled: !s.isMissing,
-                icon: const Icon(Icons.more_vert_rounded),
-                onSelected: (a) => _onAction(context, ref, a, s),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: _RowAction.playNext,
-                    child: Text('Play next'),
+        final likedOnly = ref.watch(likedOnlyProvider);
+        final liked = ref.watch(favoriteSongIdsProvider).value ?? const <int>{};
+        final visible = likedOnly
+            ? list.where((s) => liked.contains(s.id)).toList()
+            : list;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(Spacing.sm),
+              child: Wrap(
+                spacing: Spacing.sm,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All songs'),
+                    selected: !likedOnly,
+                    onSelected: (_) =>
+                        ref.read(likedOnlyProvider.notifier).set(false),
                   ),
-                  PopupMenuItem(
-                    value: _RowAction.addToQueue,
-                    child: Text('Add to queue'),
+                  ChoiceChip(
+                    label: const Text('Liked songs'),
+                    selected: likedOnly,
+                    onSelected: (_) =>
+                        ref.read(likedOnlyProvider.notifier).set(true),
                   ),
                 ],
               ),
-            );
-          },
+            ),
+            Expanded(
+              child: visible.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.favorite_border_rounded,
+                      title: 'No liked songs yet',
+                      message: 'Tap the heart on a song to add it here.',
+                    )
+                  : ListView.builder(
+                      itemCount: visible.length,
+                      itemExtent: 64,
+                      itemBuilder: (context, i) {
+                        final s = visible[i];
+                        return SongRow(
+                          title: s.title,
+                          subtitle: s.album == null
+                              ? s.artist
+                              : '${s.artist} · ${s.album}',
+                          durationMs: s.durationMs,
+                          isMissing: s.isMissing,
+                          isCurrent: s.id == currentId,
+                          onTap: () => ref
+                              .read(playerControllerProvider.notifier)
+                              .playQueue(visible, i),
+                          action: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FavoriteButton(songId: s.id),
+                              PopupMenuButton<_RowAction>(
+                                tooltip: 'More',
+                                enabled: !s.isMissing,
+                                icon: const Icon(Icons.more_vert_rounded),
+                                onSelected: (a) =>
+                                    _onAction(context, ref, a, s),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: _RowAction.playNext,
+                                    child: Text('Play next'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _RowAction.addToQueue,
+                                    child: Text('Add to queue'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );

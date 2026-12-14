@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:melody/features/favorites/application/favorites_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:melody/features/library/application/library_providers.dart';
 import 'package:melody/features/library/domain/library_song.dart';
@@ -8,6 +9,7 @@ import 'package:melody/features/player/application/player_providers.dart';
 import 'package:melody/features/player/application/player_controller.dart';
 
 import '../../support/fake_audio_engine.dart';
+import '../../support/fake_favorites_repository.dart';
 
 void main() {
   testWidgets('lists songs from the repository', (tester) async {
@@ -18,6 +20,7 @@ void main() {
       ProviderScope(
         overrides: [
           audioEngineProvider.overrideWithValue(engine),
+          favoritesRepositoryProvider.overrideWithValue(FakeFavoritesRepository()),
           songsProvider.overrideWith(
             (ref) => Stream.value(const [
               LibrarySong(
@@ -56,6 +59,7 @@ void main() {
       ProviderScope(
         overrides: [
           audioEngineProvider.overrideWithValue(engine),
+          favoritesRepositoryProvider.overrideWithValue(FakeFavoritesRepository()),
           songsProvider.overrideWith(
             (ref) => Stream.value([fakeSong(1), fakeSong(2), fakeSong(3)]),
           ),
@@ -80,6 +84,7 @@ void main() {
       ProviderScope(
         overrides: [
           audioEngineProvider.overrideWithValue(engine),
+          favoritesRepositoryProvider.overrideWithValue(FakeFavoritesRepository()),
           songsProvider.overrideWith(
             (ref) => Stream.value([fakeSong(1), fakeSong(2)]),
           ),
@@ -107,5 +112,39 @@ void main() {
     final queue = container.read(playerControllerProvider).queue;
     expect(queue.map((s) => s.id).toList(), [1, 2]);
     expect(engine.loaded.length, 1);
+  });
+
+  testWidgets('heart likes a song and the liked filter shows only it',
+      (tester) async {
+    final engine = FakeAudioEngine();
+    final favorites = FakeFavoritesRepository();
+    addTearDown(engine.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioEngineProvider.overrideWithValue(engine),
+          favoritesRepositoryProvider.overrideWithValue(favorites),
+          songsProvider.overrideWith(
+            (ref) => Stream.value([fakeSong(1), fakeSong(2)]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: LibraryScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Like').last);
+    await tester.pumpAndSettle();
+    expect(favorites.ids, {2});
+
+    await tester.tap(find.text('Liked songs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Song 2'), findsOneWidget);
+    expect(find.text('Song 1'), findsNothing);
+
+    await tester.tap(find.byTooltip('Unlike'));
+    await tester.pumpAndSettle();
+    expect(find.text('No liked songs yet'), findsOneWidget);
   });
 }

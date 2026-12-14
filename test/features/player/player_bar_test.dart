@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:melody/features/favorites/application/favorites_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:melody/features/player/application/player_controller.dart';
 import 'package:melody/features/player/application/player_providers.dart';
 import 'package:melody/features/player/presentation/player_bar.dart';
 
 import '../../support/fake_audio_engine.dart';
+import '../../support/fake_favorites_repository.dart';
 
 void main() {
   late FakeAudioEngine engine;
@@ -24,7 +26,10 @@ void main() {
     }
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [audioEngineProvider.overrideWithValue(engine)],
+        overrides: [
+          audioEngineProvider.overrideWithValue(engine),
+          favoritesRepositoryProvider.overrideWithValue(FakeFavoritesRepository()),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: Align(
